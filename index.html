@@ -167,7 +167,7 @@ main>.card{scroll-margin-top:calc(var(--hh,96px) + var(--jh,0px) + 10px)}
   <main id="main"></main>
 </div>
 <div class="foot" id="foot" hidden><div class="in" id="footIn"></div></div>
-<script src="data/opic_data.js?v=28ff3b5ccc"></script>
+<script src="data/opic_data.js?v=eee55b500c"></script>
 <script>
 "use strict";
 (function(){
@@ -331,7 +331,7 @@ function unlock(pw){return unlockPack("academy",pw).then(function(o){PW=pw;ACAD=
 function needPack(name){if(!ACAD)return Promise.resolve(null);if(ACAD[name]!==undefined)return Promise.resolve(ACAD[name]);
   if(PACK_WAIT[name])return PACK_WAIT[name];
   var pw=PW;if(!pw){try{pw=localStorage.getItem("opic.pass")}catch(e){}}
-  PACK_WAIT[name]=unlockPack(name,pw||"").then(function(o){var v=name==="al"?(Array.isArray(o)?o:(o.al||[])):(o&&o.questions?o:(o.ql||null));ACAD[name]=v;return v})
+  PACK_WAIT[name]=unlockPack(name,pw||"").then(function(o){var v=name==="al"?(Array.isArray(o)?o:(o.al||[])):name==="rml"?((o&&o.rml)||null):(o&&o.questions?o:(o.ql||null));ACAD[name]=v;return v})
     .catch(function(e){ACAD[name]=name==="al"?[]:null;if(!e.missing)console.warn(name+" pack: "+e.message);return ACAD[name]})
     .then(function(v){delete PACK_WAIT[name];return v});
   return PACK_WAIT[name]}
@@ -485,7 +485,8 @@ function longCard(x,quiz,label){var MK="background:var(--accent-soft);color:inhe
     h("div",{class:"row",style:"justify-content:space-between;margin-bottom:4px"},h("span",{class:"pill acc"},(label||"학원식 1분")+" · "+all.split(/\s+/).length+"단어"),h("button",{class:"btn ghost",style:"min-height:36px;padding:4px 10px",onclick:function(){speak(all)}},"▶ 전체 듣기")),
     x.lines.map(function(l){var en=h("div",{style:"font-size:16px",hidden:!!quiz},enNode(l.en));
       return h("div",{style:"padding:5px 0;border-top:1px solid var(--line)",onclick:function(){if(en.hidden){en.hidden=false;return}speak(l.en.replace(/[\[\]]/g,""))}},en,h("div",{class:"muted",style:"font-size:13.5px"},l.ko))}),
-    x.made_up&&x.made_up.length?h("p",{class:"muted",style:"margin:6px 0 0"},"지어낸 부분(내 사실로 바꿔 연습하세요): "+x.made_up.join(" · ")):null)}
+    x.made_up&&x.made_up.length?h("p",{class:"muted",style:"margin:6px 0 0"},"지어낸 부분(내 사실로 바꿔 연습하세요): "+x.made_up.join(" · ")):null,
+    x.qid&&!/^AL/.test(label||"")?h("button",{class:"btn ghost",style:"margin-top:6px;min-height:36px;padding:4px 10px",onclick:function(ev){ev.stopPropagation();sayLong(x.qid,x.topic_ko)}},"이 답으로 말하기 연습 →"):null)}
 function codeBlocks(md){var o=[],re=/```(?:text)?\n([\s\S]*?)```/g,m;while((m=re.exec(md)))o.push(m[1]);return o}
 function fillCard(f,x){var lines=f.steps.map(function(s,i){return fillLine(s.en,x.steps[i]||{alt:0,f:[]},x.g)});var all=lines.map(function(l){return l.plain}).join(" ");
   return h("div",{class:"ans",style:"margin-top:8px"},h("div",{class:"row",style:"justify-content:space-between;margin-bottom:4px"},h("span",{class:"pill acc"},x.topic_ko),h("button",{class:"btn ghost",style:"min-height:36px;padding:4px 10px",onclick:function(){speak(all)}},"▶ 전체 듣기")),
@@ -756,14 +757,19 @@ function deckOf(kind,key,title){var rows=[];
   if(kind==="ans")(RM.short[key]||[]).forEach(function(r,i){rows.push({row:r,ref:{kind:kind,key:key,i:i}})});
   else if(kind==="five"){var g=RM.five[+key];if(g)g.items.forEach(function(r,i){rows.push({row:r,ref:{kind:kind,key:key,i:i}})});title=title||(g&&g.cat)}
   else if(kind==="expr")D.e.filter(function(x){return x.cat===key}).forEach(function(x){(RM.expr[x.id]||[]).forEach(function(r,i){rows.push({row:r,ko:x.ko,ref:{kind:kind,key:x.id,i:i}})})});
+  else if(kind==="long"){var lx=LX()[key];(((ACAD&&ACAD.rml)||{})[key]||[]).forEach(function(r,i){rows.push({row:r,ko:lx&&lx.lines[r.l]?lx.lines[r.l].ko:null,ref:{kind:kind,key:key,i:i}})})}
   else if(kind==="review")sayDue().forEach(function(e){var r=refRow(e.ref);if(r)rows.push(r)});
   return {kind:kind,key:key,title:title||"",rows:rows}}
 function refRow(ref){if(!ref)return null;var r=null,ko=null;
   if(ref.kind==="ans")r=(RM.short[ref.key]||[])[ref.i];
   else if(ref.kind==="five")r=((RM.five[+ref.key]||{}).items||[])[ref.i];
+  else if(ref.kind==="long"){r=(((ACAD&&ACAD.rml)||{})[ref.key]||[])[ref.i];var lx=LX()[ref.key];ko=r&&lx&&lx.lines[r.l]?lx.lines[r.l].ko:null}
   else if(ref.kind==="expr"){r=(RM.expr[ref.key]||[])[ref.i];var x=D.e.filter(function(z){return z.id===ref.key})[0];ko=x&&x.ko}
   return r?{row:r,ko:ko,ref:ref}:null}
 function refId(ref){return ref.kind+":"+ref.key+"#"+ref.i}
+function sayLong(qid,title){if(!ACAD){toast("학원 자료 암호를 먼저 넣어야 합니다");return}
+  loadRM().then(function(){return needPack("rml")}).then(function(m){if(!m||!m[qid]){toast("이 답의 읽는 법 자료가 없습니다");return}
+    S._say={kind:"long",key:qid,title:(title||"학원식 답")+" · 학원식",i:0,stage:0};go("say")}).catch(function(e){toast(e.message||"읽는 법 자료를 못 받았습니다")})}
 // open the practice screen on one answer (button on every short-answer card)
 function sayAnswer(qid,text,title){loadRM().then(function(j){var k=qid&&j.short[qid]?qid:j._byText[rmNorm(text)];
   if(!k){toast("이 답의 읽는 법 자료가 없습니다");return}S._say={kind:"ans",key:k,title:title||"이 답",i:0,stage:0};go("say")}).catch(function(e){toast(e.message||"읽는 법 자료를 못 받았습니다")})}
@@ -780,11 +786,11 @@ function saySlow(row){var tk=++SAY_TOKEN,cs=chunksOf(row),k=0;stopSpeak();
   (function nx(){if(tk!==SAY_TOKEN||k>=cs.length||view!=="say")return;speak(cs[k++],function(){if(tk===SAY_TOKEN)setTimeout(nx,450)},Math.max(0.6,(S.set.rate||0.95)*0.8))})()}
 V.say=function(){var st=S._say;
   M.append(h("div",{class:"card"},h("p",{class:"muted",style:"margin:0"},"읽는 법 자료를 불러오는 중입니다.")));
-  loadRM().then(function(){clear(M);if(st&&st.kind)sayScreen(st);else sayChooser()}).catch(function(e){clear(M);M.append(h("div",{class:"card"},h("h2",null,"말하기 연습"),h("p",null,e.message||"읽는 법 자료를 못 받았습니다. 인터넷 연결을 확인하세요.")))})};
+  loadRM().then(function(){return ACAD?needPack("rml"):null}).then(function(){clear(M);if(st&&st.kind)sayScreen(st);else sayChooser()}).catch(function(e){clear(M);M.append(h("div",{class:"card"},h("h2",null,"말하기 연습"),h("p",null,e.message||"읽는 법 자료를 못 받았습니다. 인터넷 연결을 확인하세요.")))})};
 function sayChooser(){var due=sayDue();
   M.append(h("div",{class:"card"},h("h2",null,"말하기 연습"),
     h("div",{class:"key"},"한 화면에 한 문장. 듣고, 느리게 듣고, 녹음해 원음과 번갈아 들어 봅니다. 못한 문장은 날짜를 두고 다시 나옵니다."),
-    h("p",{class:"muted",style:"margin:10px 0 0"},"질문 카드의 짧은 답 아래 '이 답으로 말하기 연습' 을 누르면 그 답을 문장마다 연습합니다.")));
+    h("p",{class:"muted",style:"margin:10px 0 0"},"질문 카드의 짧은 답 · 학원식 답 아래 '이 답으로 말하기 연습' 을 누르면 그 답을 문장마다 연습합니다(학원식은 학원 자료 암호를 넣은 뒤).")));
   M.append(h("div",{class:"card"},h("h2",null,"오늘 복습"),due.length?h("button",{class:"btn primary",onclick:function(){sayStart("review","","오늘 복습")}},"복습할 문장 "+due.length+"개 연습하기"):h("p",{class:"muted",style:"margin:0"},"오늘 다시 볼 문장이 없습니다.")));
   M.append(h("div",{class:"card"},h("h2",null,"만능 문장"),h("div",{class:"chips"},RM.five.map(function(g,gi){return h("button",{class:"chip",onclick:function(){sayStart("five",String(gi),g.cat)}},g.cat+" ("+g.items.length+")")}))));
   var cats=[];D.e.forEach(function(x){if(cats.indexOf(x.cat)<0)cats.push(x.cat)});
